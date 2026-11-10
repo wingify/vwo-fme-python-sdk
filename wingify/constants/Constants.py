@@ -17,7 +17,7 @@ class Constants:
     # TODO: read from setup.py
     sdk_meta = {
         "name": "vwo-fme-python-sdk",
-        "version": "1.65.0",
+        "version": "1.66.0",
     }
 
     SDK_VERSION = sdk_meta["version"]
