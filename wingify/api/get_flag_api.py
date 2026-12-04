@@ -360,6 +360,8 @@ class GetFlagApi:
             feature, CampaignTypeEnum.ROLLOUT.value
         )
 
+        rollout_variation_to_return = None
+
         if roll_out_rules and not is_enabled:
             rollout_rules_to_evaluate: List[CampaignModel] = []
 
@@ -381,7 +383,43 @@ class GetFlagApi:
                 )
                 decision.update(updated_decision)
 
-                if pre_segmentation_result:
+                is_force_user_applicable = (
+                    whitelisted_object is not None
+                    and isinstance(whitelisted_object, dict)
+                    and len(whitelisted_object) > 0
+                )
+
+                if is_force_user_applicable:
+                    is_enabled = True
+                    self._should_check_for_experiment_rules = True
+                    decision["isUserPartOfCampaign"] = True
+                    rollout_variation_to_return = whitelisted_object["variation"]
+                    variables = whitelisted_object["variation"].get_variables()
+
+                    self._evaluated_feature_map[feature_key] = {
+                        "rolloutId": rule.get_id(),
+                        "rolloutKey": get_rollout_key(rule, feature_key),
+                        "rolloutVariationId": whitelisted_object["variation"].get_id(),
+                    }
+
+                    self._update_integrations_decision_object(
+                        rule, whitelisted_object["variation"], decision
+                    )
+
+                    if (
+                        SettingsManager.get_instance().is_gateway_service_provided
+                        and payload is not None
+                        and len(payload) > 0
+                    ):
+                        is_variation_shown_fired = True
+                        send_impression_for_variation_shown(payload, context)
+                    else:
+                        if payload is not None and len(payload) > 0:
+                            is_variation_shown_fired = True
+                            batchPayload.append(payload)
+
+                    break
+                elif pre_segmentation_result:
                     rollout_rules_to_evaluate.append(rule)
 
                     if (
@@ -405,7 +443,7 @@ class GetFlagApi:
                     }
                     break
 
-            if rollout_rules_to_evaluate.__len__() > 0:
+            if rollout_rules_to_evaluate.__len__() > 0 and rollout_variation_to_return is None:
                 variation = evaluate_traffic_and_get_variation(
                     settings, rollout_rules_to_evaluate[0], context
                 )

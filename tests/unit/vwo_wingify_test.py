@@ -157,10 +157,18 @@ class JavaStyleLayoutTest(unittest.TestCase):
         from pathlib import Path
 
         root = Path(__file__).resolve().parents[2]
-        vwo_py_files = list((root / "vwo").rglob("*.py"))
-        self.assertLessEqual(len(vwo_py_files), 10)
-        self.assertFalse((root / "vwo" / "services").exists())
-        self.assertFalse((root / "vwo" / "constants").exists())
+        vwo = root / "vwo"
+        for relative in (
+            "models/__init__.py",
+            "models/user/__init__.py",
+            "packages/__init__.py",
+            "packages/logger/__init__.py",
+            "packages/logger/enums/__init__.py",
+            "packages/storage/__init__.py",
+        ):
+            self.assertTrue((vwo / relative).is_file(), relative)
+        self.assertFalse((vwo / "services").exists())
+        self.assertFalse((vwo / "constants").exists())
 
 
 if __name__ == "__main__":

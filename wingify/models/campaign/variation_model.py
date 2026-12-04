@@ -32,6 +32,7 @@ class VariationModel:
         type: str,
         variations: List["VariationModel"] = [],
         salt: str = None,
+        whitelisted_segments: Dict[str, Any] = None,
     ):
         self._id = id
         self._segments = segments
@@ -45,6 +46,7 @@ class VariationModel:
         self._type = type
         self._key = key
         self._salt = salt
+        self._whitelisted_segments = whitelisted_segments
 
     def get_id(self) -> int:
         return self._id
@@ -102,3 +104,6 @@ class VariationModel:
 
     def get_salt(self) -> str:
         return self._salt
+
+    def get_whitelisted_segments(self) -> Dict[str, Any]:
+        return self._whitelisted_segments

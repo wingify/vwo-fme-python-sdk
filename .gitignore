@@ -19,6 +19,7 @@ __pycache__/
 .Python
 build/
 .eggs/
+sdk_brand
 *.egg-info/
 .installed.cfg
 *.egg

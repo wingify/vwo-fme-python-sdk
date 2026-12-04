@@ -19,11 +19,12 @@ from ..models.campaign.feature_model import FeatureModel
 from ..models.user.context_model import ContextModel
 from ..utils.data_type_util import is_object
 from ..utils.decision_util import check_whitelisting_and_pre_seg
-from ..utils.campaign_util import get_experiment_key
+from ..utils.campaign_util import get_experiment_key, get_rollout_key
 from ..services.storage_service import StorageService
 from ..utils.network_util import get_track_user_payload_data
 from typing import Dict
 from ..enums.event_enum import EventEnum
+from ..enums.campaign_type_enum import CampaignTypeEnum
 
 def evaluate_rule(
     settings: SettingsModel,
@@ -72,13 +73,22 @@ def evaluate_rule(
         and len(whitelisted_object) > 0
     ):
         # Update the decision object with campaign and variation details
-        decision.update(
-            {
-                "experimentId": campaign.get_id(),
-                "experimentKey": get_experiment_key(campaign, feature.get_key()),
-                "experimentVariationId": whitelisted_object["variationId"],
-            }
-        )
+        if campaign.get_type() == CampaignTypeEnum.ROLLOUT.value:
+            decision.update(
+                {
+                    "rolloutId": campaign.get_id(),
+                    "rolloutKey": get_rollout_key(campaign, feature.get_key()),
+                    "rolloutVariationId": whitelisted_object["variationId"],
+                }
+            )
+        else:
+            decision.update(
+                {
+                    "experimentId": campaign.get_id(),
+                    "experimentKey": get_experiment_key(campaign, feature.get_key()),
+                    "experimentVariationId": whitelisted_object["variationId"],
+                }
+            )
 
         payload = get_track_user_payload_data(
             settings,

@@ -2,6 +2,7 @@ include README.md
 include requirements.txt
 include requirements-dev.txt
 include LICENSE
+include sdk_brand
 recursive-exclude tests *
 recursive-include vwo/resources *.json
 recursive-include wingify/resources *.json

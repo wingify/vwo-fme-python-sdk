@@ -30,9 +30,10 @@ with open(os.path.join(current_directory, "requirements.txt")) as f:
 with open("README.md", "r") as f:
     long_description = f.read()
 
-# SDK_BRAND env var selects PyPI metadata when building brand-specific wheels.
-SDK_BRAND = os.environ.get("SDK_BRAND", "vwo")
-
+# Package name is selected at build time, not runtime:
+# 1. SDK_BRAND env var (CI / local build)
+# 2. sdk_brand file shipped inside each sdist (pip rebuilds from source)
+# 3. default "vwo"
 _BRAND_METADATA = {
     "vwo": {
         "name": "vwo-fme-python-sdk",
@@ -46,6 +47,21 @@ _BRAND_METADATA = {
     },
 }
 
+
+def _resolve_sdk_brand():
+    env_brand = os.environ.get("SDK_BRAND")
+    if env_brand:
+        return env_brand
+    marker_path = os.path.join(current_directory, "sdk_brand")
+    if os.path.isfile(marker_path):
+        with open(marker_path) as marker:
+            marker_brand = marker.read().strip()
+        if marker_brand:
+            return marker_brand
+    return "vwo"
+
+
+SDK_BRAND = _resolve_sdk_brand()
 _brand = _BRAND_METADATA.get(SDK_BRAND, _BRAND_METADATA["vwo"])
 
 _all_packages = find_packages(exclude=["tests"])
@@ -143,7 +159,7 @@ class PostDevelopCommand(develop):
 
 setup(
     name=_brand["name"],
-    version="1.66.0",
+    version="1.70.0",
     description=_brand["description"],
     long_description=long_description,
     long_description_content_type="text/markdown",

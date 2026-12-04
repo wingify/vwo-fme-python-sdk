@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Copyright 2024-2026 Wingify Software Pvt. Ltd.
 #
-# Tag the current version, build both brand sdists, and upload to PyPI.
+# Tag the current version, build both brand wheels/sdists, and upload to PyPI.
 # Skips if the tag already exists (safe for docs-only merges).
 #
 # Usage (CI — called by GitHub Actions):
@@ -27,16 +27,18 @@ if git ls-remote --tags origin "${TAG}" | grep -q "refs/tags/${TAG}$"; then
   exit 0
 fi
 
-# ---- Build first, tag and upload only after both sdists succeed ----
+# ---- Build first, tag and upload only after both brands succeed ----
 
-# Build both brand sdists
 ./scripts/build_wheels.sh
 
-VWO_TARBALL="dist/vwo_fme_python_sdk-${VERSION}.tar.gz"
-WINGIFY_TARBALL="dist/wingify_fme_python_sdk-${VERSION}.tar.gz"
+# setuptools 58 uses hyphens in sdist names; newer setuptools uses underscores.
+vwo_sdist=$(ls dist/vwo*${VERSION}*.tar.gz)
+wingify_sdist=$(ls dist/wingify*${VERSION}*.tar.gz)
+vwo_wheel=$(ls dist/vwo*${VERSION}*.whl)
+wingify_wheel=$(ls dist/wingify*${VERSION}*.whl)
 
-if [ ! -f "${VWO_TARBALL}" ] || [ ! -f "${WINGIFY_TARBALL}" ]; then
-  echo "ERROR: Expected tarballs not found:"
+if [ ! -f "${vwo_sdist}" ] || [ ! -f "${wingify_sdist}" ] || [ ! -f "${vwo_wheel}" ] || [ ! -f "${wingify_wheel}" ]; then
+  echo "ERROR: Expected wheel and sdist for both brands not found:"
   ls -la dist/
   exit 1
 fi
@@ -44,12 +46,14 @@ fi
 if [ "${DRY_RUN}" = "1" ]; then
   echo "=== DRY_RUN: skipping tag push and twine upload ==="
   echo "Would upload:"
-  echo "  ${VWO_TARBALL}"
-  echo "  ${WINGIFY_TARBALL}"
+  echo "  ${vwo_sdist}"
+  echo "  ${vwo_wheel}"
+  echo "  ${wingify_sdist}"
+  echo "  ${wingify_wheel}"
 else
   # Upload to PyPI first — if this fails, no tag is pushed so re-run is safe
   echo "=== Uploading to PyPI ==="
-  twine upload "${VWO_TARBALL}" "${WINGIFY_TARBALL}"
+  twine upload "${vwo_sdist}" "${vwo_wheel}" "${wingify_sdist}" "${wingify_wheel}"
 
   # Tag only after successful upload
   if [ -n "${CI:-}" ]; then

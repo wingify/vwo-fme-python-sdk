@@ -89,6 +89,7 @@ def _parse_variation(variation_data: Dict[str, Any]) -> VariationModel:
             _parse_variation(var) for var in variation_data.get("variations", [])
         ],
         salt=variation_data.get("salt", None),
+        whitelisted_segments=variation_data.get("whitelistedSegments", None),
     )
 
 
