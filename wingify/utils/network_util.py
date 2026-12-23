@@ -169,6 +169,29 @@ def _get_event_base_payload(
     return properties
 
 
+def _add_post_segmentation_visitor_props(
+    properties: Dict[str, Any], context: ContextModel
+) -> None:
+    post_segmentation_variables = context.get_post_segmentation_variables()
+    visitor = (properties.get("d") or {}).get("visitor")
+    if (
+        not post_segmentation_variables
+        or visitor is None
+        or visitor.get("props") is None
+    ):
+        return
+
+    custom_variables = context.get_custom_variables()
+    custom_attributes = context.get_custom_attributes()
+    visitor_props = visitor["props"]
+
+    for key in post_segmentation_variables:
+        if custom_variables is not None and key in custom_variables:
+            visitor_props[key] = custom_variables[key]
+        elif custom_attributes is not None and key in custom_attributes:
+            visitor_props[key] = custom_attributes[key]
+
+
 # Function to build payload for tracking user data
 def get_track_user_payload_data(
     settings: SettingsModel,
@@ -180,8 +203,6 @@ def get_track_user_payload_data(
     user_id = context.get_id()
     visitor_user_agent = context.get_user_agent()
     ip_address = context.get_ip_address()
-    post_segmentation_variables = context.get_post_segmentation_variables()
-    custom_variables = context.get_custom_variables()
 
     properties = _get_event_base_payload(
         settings,
@@ -207,13 +228,8 @@ def get_track_user_payload_data(
     if len(usage_stats_data) > 0:
         properties["d"]["event"]["props"]["vwoMeta"] = usage_stats_data
 
-    # Add post-segmentation variables if they exist in custom variables
-    if post_segmentation_variables is not None and custom_variables is not None:
-        for key in post_segmentation_variables:
-            if key in custom_variables:
-                properties["d"]["visitor"]["props"][key] = custom_variables[key]
+    _add_post_segmentation_visitor_props(properties, context)
 
-    # Add IP address as a standard attribute if available
     if ip_address:
         properties["d"]["visitor"]["props"]["ip"] = ip_address
 
@@ -701,6 +717,8 @@ def create_holdout_payload(
     properties["d"]["event"]["props"]["variation"] = variation_id
     properties["d"]["event"]["props"]["isFirst"] = 1
     properties["d"]["event"]["props"]["fId"] = feature_id
+
+    _add_post_segmentation_visitor_props(properties, context)
 
     return properties
 

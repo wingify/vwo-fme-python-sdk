@@ -51,9 +51,9 @@ class SegmentOperandEvaluator:
             return False
 
         if "inlist" in operand:
-            list_id_regex = r"inlist\([^)]*\)"
+            list_id_regex = r"inlist\(([^)]*)\)"
             match = re.search(list_id_regex, operand)
-            if not match or len(match.groups()) < 1:
+            if not match or not match.group(1):
                 LogManager.get_instance().error_log("INVALID_ATTRIBUTE_LIST_FORMAT", debug_data={"an": ApiEnum.GET_FLAG.value, "uuid": context.get_vwo_uuid(), "sId": context.get_session_id()})
                 return False
 

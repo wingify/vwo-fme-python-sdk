@@ -211,7 +211,9 @@ To customize the SDK further, additional parameters can be passed to the `init()
 
 ### User Context
 
-The `context` uniquely identifies users and is crucial for consistent feature rollouts. A typical `context` is a dictionary that includes an `id` key for identifying the user. It can also include other attributes that can be used for targeting and segmentation, such as `custom_variables`, `user_agent`, and `ip_address`.
+The `context` uniquely identifies users and is crucial for consistent feature rollouts. A typical `context` is a dictionary that includes an `id` key for identifying the user. It can also include other attributes that can be used for targeting and segmentation, such as `custom_variables`, `custom_attributes`, `user_agent`, and `ip_address`.
+
+`custom_attributes` are matched by the `custom_attribute` operator in campaign, feature, and holdout segments, with the same operators as custom variables. When campaign pre-segmentation passes, the campaign has no segment, or the user is forced to a variation, every pair is included on the variation-shown event so VWO reports can be segmented on those values. Holdout impressions include every custom attribute for both in holdout and not in holdout, because both counts appear in reports. Impact analysis impressions include every custom attribute for both Flag On and Flag Off, because both groups are counted. If the same key is also in `custom_variables`, the custom variable value is sent.
 
 #### Parameters Table
 
@@ -220,7 +222,9 @@ The following table explains all the parameters in the `context` dictionary:
 | **Parameter**     | **Description**                                                            | **Required** | **Type** |
 | ----------------- | -------------------------------------------------------------------------- | ------------ | -------- |
 | `id`              | Unique identifier for the user.                                            | Yes          | str   |
-| `custom_variables` | Custom attributes for targeting.                                           | No           | Dict |
+| `custom_variables` | Custom variables for targeting.                                            | No           | Dict |
+| `custom_attributes` | Custom attributes for targeting. See [User Context](#user-context). | No           | Dict |
+| `post_segmentation_variables` | Keys to send as visitor properties on the variation-shown event. Values are read from custom variables first, then custom attributes. | No | List |
 | `user_agent`       | User agent string for identifying the user's browser and operating system. | No           | str   |
 | `ip_address`       | IP address of the user.                                                    | No           | str   |
 | `session_id`       | Session ID for connecting server-side decisions with client-side sessions. | No           | int   |
@@ -233,6 +237,9 @@ context = {
     'custom_variables': {
         'age': 25,
         'location': 'US'
+    },
+    'custom_attributes': {
+        'plan': 'gold'
     },
     'user_agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36',
     'ip_address': '1.1.1.1',

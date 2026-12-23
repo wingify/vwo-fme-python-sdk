@@ -17,7 +17,10 @@ from typing import Any, Dict, List, Optional, Tuple
 from ..models.settings.settings_model import SettingsModel
 from ..models.campaign.holdout_model import HoldoutModel
 from ..models.campaign.feature_model import FeatureModel
-from ..models.user.context_model import ContextModel
+from ..models.user.context_model import (
+    ContextModel,
+    attach_custom_attributes_for_post_segmentation,
+)
 from ..packages.decision_maker.decision_maker import DecisionMaker
 from ..packages.logger.core.log_manager import LogManager
 from ..utils.log_message_util import debug_messages, info_messages
@@ -129,6 +132,8 @@ def get_matched_holdouts(
         variation_id: int
         is_in_holdout = False
 
+        attach_custom_attributes_for_post_segmentation(context)
+
         if not segment_pass:
             log_manager.info(
                 debug_messages.get("HOLDOUT_SEGMENTATION_FAIL").format(
@@ -222,6 +227,7 @@ def send_network_calls_for_not_in_holdouts(
     for holdout in applicable_holdouts:
         if holdout.get_id() not in updated_not_in_holdout_ids and holdout.get_id() not in is_in_holdout_ids:
             updated_not_in_holdout_ids.append(holdout.get_id())
+            attach_custom_attributes_for_post_segmentation(context)
 
             payload = create_holdout_payload(
                 settings=settings,

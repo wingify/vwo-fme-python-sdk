@@ -15,7 +15,10 @@
 
 from typing import Dict, Any, List
 from ..models.settings.settings_model import SettingsModel
-from ..models.user.context_model import ContextModel
+from ..models.user.context_model import (
+    ContextModel,
+    attach_custom_attributes_for_post_segmentation,
+)
 from ..services.hooks_manager import HooksManager
 from ..enums.api_enum import ApiEnum
 from ..enums.campaign_type_enum import CampaignTypeEnum
@@ -147,7 +150,10 @@ class GetFlagApi:
                                 holdoutId=holdout_id,
                             )
                         )
-                        # Evaluate the new holdouts in the settings file and prepare impressions
+                        # Evaluate new holdouts; prime the evaluator first as their segments are validated here
+                        SegmentationManager.get_instance().set_contextual_data(
+                            settings, feature, context
+                        )
                         holdout_result = get_matched_holdouts(settings, feature, context, stored_data)
                         
                         matched_holdouts = holdout_result.get(MATCHED_HOLDOUTS_KEY, [])
@@ -628,6 +634,7 @@ class GetFlagApi:
                 )
             )
 
+            attach_custom_attributes_for_post_segmentation(context)
             payload = get_track_user_payload_data(
                 settings,
                 EventEnum.VARIATION_SHOWN.value,

@@ -152,8 +152,11 @@ def add_is_gateway_service_required_flag(settings: SettingsModel) -> None:
                 # Check if the json_segments contain the specified fields
                 matches = main_pattern.findall(json_segments)
 
-                # Check if json_segments contain "custom_variable"
-                if '"custom_variable"' in json_segments:
+                # Check if json_segments contain "custom_variable" or "custom_attribute"
+                if (
+                    '"custom_variable"' in json_segments
+                    or '"custom_attribute"' in json_segments
+                ):
                     custom_matches = custom_variable_pattern.findall(json_segments)
                 else:
                     custom_matches = []
@@ -169,7 +172,10 @@ def add_is_gateway_service_required_flag(settings: SettingsModel) -> None:
             json_segments = json.dumps(segments)
             matches = main_pattern.findall(json_segments)
 
-            if '"custom_variable"' in json_segments:
+            if (
+                '"custom_variable"' in json_segments
+                or '"custom_attribute"' in json_segments
+            ):
                 custom_matches = custom_variable_pattern.findall(json_segments)
             else:
                 custom_matches = []

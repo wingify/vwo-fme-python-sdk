@@ -50,6 +50,13 @@ class SegmentEvaluator:
             return SegmentOperandEvaluator().evaluate_custom_variable_dsl(
                 sub_dsl, properties, self.context
             )
+        elif operator == SegmentOperatorValueEnum.CUSTOM_ATTRIBUTE.value:
+            custom_attributes = (
+                self.context.get_custom_attributes() if self.context else {}
+            )
+            return SegmentOperandEvaluator().evaluate_custom_variable_dsl(
+                sub_dsl, custom_attributes or {}, self.context
+            )
         elif operator == SegmentOperatorValueEnum.USER.value:
             return SegmentOperandEvaluator().evaluate_user_dsl(sub_dsl, properties)
         elif operator == SegmentOperatorValueEnum.UA.value:

@@ -20,7 +20,7 @@ from ..packages.logger.core.log_manager import LogManager
 from ..utils.log_message_util import error_messages, debug_messages, info_messages
 from ..constants.Constants import Constants
 from ..packages.decision_maker.decision_maker import DecisionMaker
-from ..models.user.context_model import ContextModel
+from ..models.user.context_model import ContextModel, attach_custom_attributes_for_post_segmentation
 from ..packages.segmentation_evaluator.core.segmentation_manager import (
     SegmentationManager,
 )
@@ -205,6 +205,7 @@ class CampaignDecisionService:
                     ),
                 )
             )
+            attach_custom_attributes_for_post_segmentation(context)
             return True
         else:
             pre_segmentation_result = (
@@ -238,6 +239,7 @@ class CampaignDecisionService:
                     status="passed",
                 )
             )
+            attach_custom_attributes_for_post_segmentation(context)
             return True
 
     def get_variation_alloted(

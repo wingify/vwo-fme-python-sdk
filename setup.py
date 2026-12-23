@@ -159,7 +159,7 @@ class PostDevelopCommand(develop):
 
 setup(
     name=_brand["name"],
-    version="1.70.0",
+    version="1.75.0",
     description=_brand["description"],
     long_description=long_description,
     long_description_content_type="text/markdown",

@@ -26,6 +26,7 @@ class ContextModel:
         self.user_agent = context.get("user_agent", None)
         self.ip_address = context.get("ip_address", None)
         self.custom_variables = context.get("custom_variables", {})
+        self.custom_attributes = context.get("custom_attributes", {})
         self.variation_targeting_variables = context.get(
             "variation_targeting_variables", {}
         )
@@ -67,6 +68,12 @@ class ContextModel:
 
     def set_custom_variables(self, custom_variables: Dict) -> None:
         self.custom_variables = custom_variables
+
+    def get_custom_attributes(self) -> Dict:
+        return self.custom_attributes
+
+    def set_custom_attributes(self, custom_attributes: Dict) -> None:
+        self.custom_attributes = custom_attributes
 
     def get_variation_targeting_variables(self) -> Dict:
         return self.variation_targeting_variables
@@ -111,3 +118,19 @@ class ContextModel:
         self.platform_variables = (
             dict(platform_variables) if is_object(platform_variables) else None
         )
+
+
+def attach_custom_attributes_for_post_segmentation(context: "ContextModel") -> None:
+    """
+    Add every custom attribute key to the context's post-segmentation variables.
+    :param context: ContextModel containing the user context
+    :return: None
+    """
+    custom_attributes = context.get_custom_attributes() or {}
+    if not custom_attributes:
+        return
+    existing = list(context.get_post_segmentation_variables() or [])
+    for key in custom_attributes:
+        if key not in existing:
+            existing.append(key)
+    context.set_post_segmentation_variables(existing)

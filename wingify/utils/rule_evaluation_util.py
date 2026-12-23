@@ -16,7 +16,10 @@
 from ..models.settings.settings_model import SettingsModel
 from ..models.campaign.campaign_model import CampaignModel
 from ..models.campaign.feature_model import FeatureModel
-from ..models.user.context_model import ContextModel
+from ..models.user.context_model import (
+    ContextModel,
+    attach_custom_attributes_for_post_segmentation,
+)
 from ..utils.data_type_util import is_object
 from ..utils.decision_util import check_whitelisting_and_pre_seg
 from ..utils.campaign_util import get_experiment_key, get_rollout_key
@@ -90,6 +93,7 @@ def evaluate_rule(
                 }
             )
 
+        attach_custom_attributes_for_post_segmentation(context)
         payload = get_track_user_payload_data(
             settings,
             EventEnum.VARIATION_SHOWN.value,
