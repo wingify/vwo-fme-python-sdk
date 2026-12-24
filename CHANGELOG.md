@@ -5,6 +5,35 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.80.0] - 2026-12-24
+
+### Added
+
+- SDK init lifecycle status. Pass `on_status` to `init()` for updates, and call `client.get_status()` to read the current status. Both return a name from `SdkStatusCodeEnum`, for example `SDK_INITIALIZED`. `SdkStatusCodeEnum` is exported from `wingify` and `vwo`.
+
+  `on_status` is called with `SDK_INITIALIZING` when start begins. If the SDK is ready, you get `SDK_INITIALIZED`. If start failed, you get `SDK_INIT_FAILED`. If settings cannot be fetched or fail schema validation, `init()` still returns the client, and `client.get_status()` returns `SDK_INIT_FAILED`. If setup throws before a client is created, or required options are missing, `init()` returns `None`. After a successful start, `get_status()` stays `SDK_INITIALIZED`. If init failed and a later `update_settings()` call loads valid settings, `get_status()` becomes `SDK_INITIALIZED`. If `on_status` throws, init still continues.
+
+  ```python
+  from wingify import init, SdkStatusCodeEnum
+
+  def on_status(status):
+      print(status)
+      # SDK_INITIALIZING, SDK_INITIALIZED, SDK_INIT_FAILED
+
+  wingify_client = init({
+      "account_id": "123456",
+      "sdk_key": "32-alpha-numeric-sdk-key",
+      "on_status": on_status,
+  })
+
+  status = wingify_client.get_status()
+  print(status == SdkStatusCodeEnum.SDK_INITIALIZED)  # True
+  ```
+
+### Changed
+
+- If init fails, the SDK stops polling and discards queued batch events. `CLIENT_INITIALIZED` is not logged on a failed init.
+
 ## [1.76.0] - 2026-12-23
 
 ### Fixed
@@ -38,7 +67,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   flag = client.get_flag("feature-key", context)
   ```
-
 ## [1.70.0] - 2026-09-08
 
 ### Added

@@ -50,6 +50,8 @@ class WingifyBuilder:
         self.client_instance = None
         self.is_batching_used = False
         self.batch_event_queue = None
+        self.poll_timer = None
+        self.is_polling_stopped = False
 
     def set_network_manager(self):
         NetworkManager.get_instance(self.options.get("threading", {})).attach_client()
@@ -134,9 +136,8 @@ class WingifyBuilder:
     def init_polling(self):
         poll_interval = self.options.get("poll_interval")
         if poll_interval and isinstance(poll_interval, int) and poll_interval >= 1000:
-            # this is to check if the poll_interval passed in options is valid
+            # Validate now; start the timer only after a successful build().
             self.is_valid_poll_interval_passed_from_init = True
-            self.check_and_poll()
         elif poll_interval:
             # only log error if poll_interval is present in options
             LogManager.get_instance().error_log("INVALID_POLLING_CONFIGURATION", data={"key": "poll_interval", "correctType": "int >= 1000"}, debug_data={"an": ApiEnum.INIT.value})
@@ -224,6 +225,10 @@ class WingifyBuilder:
 
     def build(self, settings):
         self.client_instance = WingifyClient(settings, self.options)
+        if not getattr(self.client_instance, "is_settings_valid", False):
+            # Init failed. Do not start polling (and cancel it if a timer already exists).
+            self.stop_polling()
+            return self.client_instance
 
         # if poll_interval is not present in options, set it to the pollInterval from settings
         self.update_poll_interval_and_check_and_poll(settings)
@@ -245,11 +250,20 @@ class WingifyBuilder:
 
         # should_check_and_poll will be true only when we are updating the poll_interval first time from self.build method
         # if we are updating the poll_interval already running polling, we don't need to check and poll again
-        if should_check_and_poll and not self.is_valid_poll_interval_passed_from_init:
+        if should_check_and_poll:
             self.check_and_poll()
+
+    def stop_polling(self):
+        """Stops the settings polling timer. No further polls will be scheduled."""
+        self.is_polling_stopped = True
+        if self.poll_timer is not None:
+            self.poll_timer.cancel()
+            self.poll_timer = None
 
     def check_and_poll(self):
         def poll():
+            if self.is_polling_stopped:
+                return
             try:
                 previous_settings = self.original_settings
                 latest_settings = self.get_settings()
@@ -273,10 +287,16 @@ class WingifyBuilder:
             except Exception as e:
                 LogManager.get_instance().error_log("ERROR_FETCHING_SETTINGS_WITH_POLLING", data={"err": str(e)}, debug_data={"an": Constants.POLLING})
             finally:
+                if self.is_polling_stopped:
+                    return
                 # Reschedule the poll function to be called again after the interval
-                threading.Timer(
+                self.poll_timer = threading.Timer(
                     self.options["poll_interval"] / 1000, poll
-                ).start()  # Timer expects seconds, so convert milliseconds
+                )  # Timer expects seconds, so convert milliseconds
+                self.poll_timer.start()
 
+        if self.is_polling_stopped:
+            return
         # start the polling after given interval
-        threading.Timer(self.options["poll_interval"] / 1000, poll).start()
+        self.poll_timer = threading.Timer(self.options["poll_interval"] / 1000, poll)
+        self.poll_timer.start()

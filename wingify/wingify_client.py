@@ -33,6 +33,7 @@ from .utils.aliasing_util import get_alias_user_id
 from .utils.aliasing_util import set_alias as set_user_alias_util
 from .utils.uuid_util import is_web_uuid, get_uuid
 from .utils.function_util import get_current_unix_timestamp
+from .enums.sdk_status_code_enum import SdkStatusCodeEnum
 
 class WingifyClient:
     """
@@ -46,17 +47,33 @@ class WingifyClient:
 
     def __init__(self, settings: str, options: Dict):
         self.options = options
-        if settings is None or settings == {}:
-            return
-        set_settings_and_add_campaigns_to_rules(settings, self)
+        self.lifecycle_status = SdkStatusCodeEnum.SDK_INITIALIZING
+        self.is_settings_valid = False
+        try:
+            if settings is None or settings == {} or not SettingsManager.is_settings_valid(settings):
+                self.lifecycle_status = SdkStatusCodeEnum.SDK_INIT_FAILED
+                return
+            set_settings_and_add_campaigns_to_rules(settings, self)
 
-        # Singleton — one active client per process
-        if WingifyClient._client_instance is None:
-            WingifyClient._client_instance = self
+            # Singleton — one active client per process
+            if WingifyClient._client_instance is None:
+                WingifyClient._client_instance = self
 
-        UrlService(self._settings.get_collection_prefix())
+            UrlService(self._settings.get_collection_prefix())
 
-        LogManager.get_instance().info(info_messages.get("CLIENT_INITIALIZED"))
+            self.is_settings_valid = True
+            self.lifecycle_status = SdkStatusCodeEnum.SDK_INITIALIZED
+            LogManager.get_instance().info(info_messages.get("CLIENT_INITIALIZED"))
+        except Exception as err:
+            self.lifecycle_status = SdkStatusCodeEnum.SDK_INIT_FAILED
+            self.is_settings_valid = False
+            log_manager = LogManager.get_instance()
+            if log_manager:
+                log_manager.error_log(
+                    "EXECUTION_FAILED",
+                    data={"apiName": ApiEnum.INIT.value, "err": str(err)},
+                    debug_data={"an": ApiEnum.INIT.value},
+                )
 
     @staticmethod
     def get_instance():
@@ -69,8 +86,38 @@ class WingifyClient:
 
     # Setter for the batch_event_queue
     def set_batch_event_queue(self, value):
-        self._batch_event_queue = value  
-        
+        self._batch_event_queue = value
+
+    def get_status(self) -> str:
+        """Return this client's current init lifecycle status name, e.g. ``SDK_INITIALIZED``."""
+        log_manager = LogManager.get_instance()
+        if log_manager:
+            log_manager.debug(
+                debug_messages.get("API_CALLED").format(apiName=ApiEnum.GET_STATUS.value)
+            )
+        return self.lifecycle_status.value
+
+    def _mark_ready_after_settings_update(self) -> None:
+        """If init failed, a later successful settings update makes this client ready."""
+        if (
+            self.lifecycle_status == SdkStatusCodeEnum.SDK_INITIALIZED
+            and self.is_settings_valid
+        ):
+            return
+
+        UrlService(self._settings.get_collection_prefix())
+        if WingifyClient._client_instance is None:
+            WingifyClient._client_instance = self
+
+        self.is_settings_valid = True
+        self.lifecycle_status = SdkStatusCodeEnum.SDK_INITIALIZED
+        LogManager.get_instance().info(info_messages.get("CLIENT_INITIALIZED"))
+
+    def stop_batching_after_init_failure(self) -> None:
+        """Drop queued events and cancel the batch timer so a failed init does not keep flushing."""
+        queue = getattr(self, "batch_event_queue", None)
+        if queue:
+            queue.discard_queued_events()
 
     def get_flag(self, feature_key: str, context: Dict) -> GetFlag:
         """
@@ -388,6 +435,7 @@ class WingifyClient:
 
             # update the settings
             set_settings_and_add_campaigns_to_rules(settings_to_update, self)
+            self._mark_ready_after_settings_update()
             LogManager.get_instance().info(
                 info_messages.get("SETTINGS_UPDATED").format(
                     apiName=api_name, isViaWebhook=is_via_webhook

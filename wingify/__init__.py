@@ -22,6 +22,7 @@ from wingify.wingify import init, getUUID
 from wingify.wingify_client import WingifyClient
 from wingify.wingify_builder import WingifyBuilder
 from wingify.models.wingify_options_model import WingifyOptionsModel
+from wingify.enums.sdk_status_code_enum import SdkStatusCodeEnum
 from wingify.packages.storage.connector import StorageConnector
 from wingify.packages.logger.enums.log_level_enum import LogLevelEnum
 
@@ -31,6 +32,7 @@ __all__ = [
     "WingifyClient",
     "WingifyBuilder",
     "WingifyOptionsModel",
+    "SdkStatusCodeEnum",
     "StorageConnector",
     "LogLevelEnum",
 ]

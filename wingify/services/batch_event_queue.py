@@ -72,6 +72,16 @@ class BatchEventQueue:
         if self.timer:
             self.timer.cancel()  # Cancel the ongoing timer
 
+    def discard_queued_events(self):
+        """
+        Drops queued events without sending them and cancels the batch timer.
+        Called when init fails so a later flush cannot transmit queued events.
+        """
+        discarded_count = len(self.batch_queue)
+        self.batch_queue = []
+        self.clear_request_timer()
+        return discarded_count
+
     def flush_and_clear_timer(self):
         """
         Flushes the queue and clears the timer.

@@ -21,6 +21,7 @@ All behavior delegates to the Wingify core; types are legacy aliases.
 
 from vwo.vwo import init, getUUID, VWOClient, VWOBuilder
 from vwo.models.vwo_options_model import VWOOptionsModel
+from wingify.enums.sdk_status_code_enum import SdkStatusCodeEnum
 from vwo.packages.storage.connector import StorageConnector
 from vwo.packages.logger.enums.log_level_enum import LogLevelEnum
 
@@ -30,6 +31,7 @@ __all__ = [
     "VWOClient",
     "VWOBuilder",
     "VWOOptionsModel",
+    "SdkStatusCodeEnum",
     "StorageConnector",
     "LogLevelEnum",
 ]

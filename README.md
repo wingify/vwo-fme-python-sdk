@@ -208,6 +208,61 @@ To customize the SDK further, additional parameters can be passed to the `init()
 | `batch_event_data`             | Configuration for batch event processing to optimize network requests                                                                                       | No           | Dictionary   | See [Batch Events](#batch-events) section |
 | `threading`                  | Toggle threading for better (enabled by default) performance.                                                                               | No           | Dictionary     | See [Threading](#threading) section |
 | `is_aliasing_enabled`         | Enable user aliasing functionality. Requires gateway service to be configured.                                                                              | No           | Boolean  | see [UserAliasing](#user-aliasing) section                        |
+| `on_status`                  | Callback for SDK start updates. Each update is a status name such as `SDK_INITIALIZED`.                                                                      | No           | Function | See [SDK Status](#sdk-status) section         |
+
+### SDK Status
+
+Pass `on_status` to `init()` to hear when the SDK starts. You get `SDK_INITIALIZING`, then `SDK_INITIALIZED` if ready, or `SDK_INIT_FAILED` if start failed. If start failed because settings could not be fetched or failed schema validation, `init()` still returns the client. Missing `sdk_key` / `account_id` still returns `None`, and `on_status` still receives `SDK_INIT_FAILED`. If `on_status` throws, init still continues.
+
+Call `get_status()` any time to read the current status. After a good start it stays `SDK_INITIALIZED`. If init failed and a later `update_settings()` call loads valid settings, `get_status()` becomes `SDK_INITIALIZED`.
+
+Example usage:
+
+If SDK version less than 1.50.0, use the VWO snippet. If SDK version 1.50.0 or later, we recommend switching to the Wingify snippet
+
+<details>
+<summary>VWO (SDK version &lt; 1.50.0)</summary>
+
+```python
+from vwo import init, SdkStatusCodeEnum
+
+def on_status(status):
+    print(status)
+    # SDK_INITIALIZING, SDK_INITIALIZED, SDK_INIT_FAILED
+
+vwo_client = init({
+    'account_id': '123456',
+    'sdk_key': '32-alpha-numeric-sdk-key',
+    'on_status': on_status,
+})
+
+status = vwo_client.get_status()
+print(status == SdkStatusCodeEnum.SDK_INITIALIZED)  # True
+```
+
+</details>
+
+<details>
+<summary>Wingify (SDK version &gt;= 1.50.0) — recommended</summary>
+
+```python
+from wingify import init, SdkStatusCodeEnum
+
+def on_status(status):
+    print(status)
+    # SDK_INITIALIZING, SDK_INITIALIZED, SDK_INIT_FAILED
+
+wingify_client = init({
+    'account_id': '123456',
+    'sdk_key': '32-alpha-numeric-sdk-key',
+    'on_status': on_status,
+})
+
+status = wingify_client.get_status()
+print(status == SdkStatusCodeEnum.SDK_INITIALIZED)  # True
+```
+
+</details>
 
 ### User Context
 

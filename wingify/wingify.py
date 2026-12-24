@@ -26,6 +26,8 @@ from wingify.utils.brand_util import get_brand
 from wingify.utils.log_message_util import refresh_log_messages
 from wingify.packages.logger.core.log_manager import LogManager
 from wingify.services.internal_events_sampling_service import InternalEventsSamplingService
+from wingify.enums.sdk_status_code_enum import SdkStatusCodeEnum
+from wingify.models.sdk_status import notify_sdk_status
 
 
 class Wingify:
@@ -48,17 +50,22 @@ class Wingify:
         LogManager._instance = None
 
         # Accept both Wingify and legacy VWO builder option keys
+        # Keep this builder in a local var so a second init() cannot swap it while we fetch settings.
         custom_builder = options.get("wingifyBuilder") or options.get("vwoBuilder")
-        Wingify.wingify_builder = custom_builder or WingifyBuilder(options)
+        builder = custom_builder or WingifyBuilder(options)
+        Wingify.wingify_builder = builder
 
-        Wingify.wingify_builder.set_logger().set_settings_manager().set_storage().set_network_manager().set_segmentation().init_polling().init_usage_stats()
+        builder.set_logger().set_settings_manager().set_storage().set_network_manager().set_segmentation().init_polling().init_usage_stats()
 
-        settings = Wingify.wingify_builder.get_settings(force=False)
-        Wingify.instance = Wingify.wingify_builder.build(settings)
-        Wingify.instance.settings_fetch_time = Wingify.wingify_builder.setting_file_manager.settings_fetch_time
-        Wingify.instance.is_settings_valid_on_init = Wingify.wingify_builder.setting_file_manager.is_settings_valid_on_init
+        settings = builder.get_settings(force=False)
+        Wingify.instance = builder.build(settings)
+        Wingify.instance.settings_fetch_time = builder.setting_file_manager.settings_fetch_time
+        Wingify.instance.is_settings_valid_on_init = builder.setting_file_manager.is_settings_valid_on_init
 
-        Wingify.wingify_builder.init_batching()
+        if Wingify.instance.lifecycle_status == SdkStatusCodeEnum.SDK_INIT_FAILED:
+            Wingify.instance.stop_batching_after_init_failure()
+        else:
+            builder.init_batching()
         return Wingify.instance
 
     @staticmethod
@@ -69,6 +76,9 @@ class Wingify:
 def init(options: Dict[str, Any]) -> Optional["WingifyClient"]:
     """Initialize the SDK and return a WingifyClient instance."""
     options = dict(options or {})
+    on_status = options.get("on_status")
+    notify_sdk_status(on_status, SdkStatusCodeEnum.SDK_INITIALIZING)
+
     if "is_via_vwo" not in options:
         options["is_via_vwo"] = False
 
@@ -80,6 +90,7 @@ def init(options: Dict[str, Any]) -> Optional["WingifyClient"]:
             f"SDK key is required to initialize {brand}. Please provide the sdk_key in the options.",
             None,
         )
+        notify_sdk_status(on_status, SdkStatusCodeEnum.SDK_INIT_FAILED)
         return None
 
     if not options or "account_id" not in options or not options["account_id"]:
@@ -87,6 +98,7 @@ def init(options: Dict[str, Any]) -> Optional["WingifyClient"]:
             f"Account ID is required to initialize {brand}. Please provide the account_id in the options.",
             None,
         )
+        notify_sdk_status(on_status, SdkStatusCodeEnum.SDK_INIT_FAILED)
         return None
 
     if options.get("is_aliasing_enabled", False) and (
@@ -97,10 +109,14 @@ def init(options: Dict[str, Any]) -> Optional["WingifyClient"]:
             "Gateway service URL is required when aliasing is enabled. Please provide the gateway_service in the options.",
             None,
         )
+        notify_sdk_status(on_status, SdkStatusCodeEnum.SDK_INIT_FAILED)
         return None
 
     try:
         instance = Wingify.set_instance(options)
+        if instance is None:
+            notify_sdk_status(on_status, SdkStatusCodeEnum.SDK_INIT_FAILED)
+            return None
         sdk_init_time = int((time.time() * 1000) - start_time_for_init)
 
         was_initialized = False
@@ -109,14 +125,16 @@ def init(options: Dict[str, Any]) -> Optional["WingifyClient"]:
             if sdk_meta_info:
                 was_initialized = sdk_meta_info.get("wasInitializedEarlier", False)
 
-        if instance.is_settings_valid_on_init and not was_initialized:
+        init_succeeded = instance.lifecycle_status == SdkStatusCodeEnum.SDK_INITIALIZED
+
+        if init_succeeded and instance.is_settings_valid_on_init and not was_initialized:
             send_sdk_init_event()
 
         usage_stats_account_id = None
         if getattr(instance, '_settings', None) is not None:
             usage_stats_account_id = instance._settings.get_usage_stats_account_id()
 
-        if usage_stats_account_id:
+        if init_succeeded and usage_stats_account_id:
             sampling_service = InternalEventsSamplingService()
             if sampling_service.should_send_usage_stats_event(instance._settings):
                 settings_fetch_time = instance.settings_fetch_time
@@ -127,9 +145,11 @@ def init(options: Dict[str, Any]) -> Optional["WingifyClient"]:
                     options,
                 )
 
+        notify_sdk_status(on_status, instance.lifecycle_status)
         return instance
     except Exception as e:
         print(f"{brand} initialization failed. Error:", e)
+        notify_sdk_status(on_status, SdkStatusCodeEnum.SDK_INIT_FAILED)
         return None
 
 
