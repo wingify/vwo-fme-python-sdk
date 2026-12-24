@@ -5,11 +5,39 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.76.0] - 2026-12-23
+
+### Fixed
+
+- Decision logs now use `rollout:` / `personalize:` / `experiment:` by rule type.
+- Integrations callback: root `uuidID` (hashed) next to plain `userId`, and plain `_vwoUserId` in targeting variables.
+
 ## [1.75.0] - 2026-12-23
 
 ### Added
 
 - Context Keys (`custom_attributes`) are now included on variation-shown events for Forced users, and on Impact Analysis events for both Flag On and Flag Off.
+
+  ```python
+  from wingify import init
+
+  client = init(
+      {
+          "account_id": "123456",
+          "sdk_key": "32-alpha-numeric-sdk-key",
+      }
+  )
+
+  context = {
+      "id": "user-123",
+      "custom_variables": {"age": 25},
+      "custom_attributes": {"plan": "gold"},
+      # Optional: also send selected custom variable keys on variation-shown
+      "post_segmentation_variables": ["age"],
+  }
+
+  flag = client.get_flag("feature-key", context)
+  ```
 
 ## [1.70.0] - 2026-09-08
 
@@ -22,12 +50,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Added support for Python 3.12, 3.13, 3.14, and 3.15. On Python 3.9 and newer, the SDK installs a prebuilt `murmurhash` wheel.
-
-## [1.66.0] - 2026-09-24
-
-### Added
-
-- Added `custom_attributes` on the user context. Campaign, feature, and holdout segments can target them with the `custom_attribute` operator, using the same operators as custom variables. When campaign pre-segmentation passes, the campaign has no segment, or the user is forced to a variation, every custom attribute is included on the variation-shown event. Holdout impressions include every custom attribute for both in holdout and not in holdout. Impact analysis impressions include every custom attribute for both Flag On and Flag Off. If the same key is also in `custom_variables`, that value is sent.
 
 ## [1.65.0] - 2026-09-10
 

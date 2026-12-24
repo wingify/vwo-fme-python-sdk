@@ -90,6 +90,23 @@ def get_rollout_key(
     return campaign.get_key()
 
 
+def get_rule_type_label(campaign: CampaignModel) -> str:
+    """
+    Log label for rule-type messages (rollout / personalize / experiment).
+
+    Args:
+        campaign (CampaignModel): Campaign being evaluated.
+
+    Returns:
+        str: Rule type label used in decision and whitelisting logs.
+    """
+    if campaign.get_type() == CampaignTypeEnum.ROLLOUT.value:
+        return "rollout"
+    if campaign.get_type() == CampaignTypeEnum.PERSONALIZE.value:
+        return "personalize"
+    return "experiment"
+
+
 def set_variation_allocation(campaign: CampaignModel) -> None:
     """
     Allocates traffic ranges to variations within a campaign.
@@ -117,6 +134,7 @@ def set_variation_allocation(campaign: CampaignModel) -> None:
             LogManager.get_instance().info(
                 info_messages.get("VARIATION_RANGE_ALLOCATION").format(
                     variationKey=variation.get_name(),
+                    ruleType=get_rule_type_label(campaign),
                     campaignKey=campaign.get_key(),
                     variationWeight=variation.get_weight(),
                     startRange=variation.get_start_range_variation(),
@@ -534,6 +552,7 @@ def _handle_rollout_campaign(campaign: CampaignModel) -> None:
         LogManager.get_instance().info(
             info_messages.get("VARIATION_RANGE_ALLOCATION").format(
                 variationKey=variation.get_name(),
+                ruleType=get_rule_type_label(campaign),
                 campaignKey=campaign.get_key(),
                 variationWeight=variation.get_weight(),
                 startRange=1,

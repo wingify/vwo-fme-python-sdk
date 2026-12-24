@@ -1,13 +1,17 @@
 #!/usr/bin/env bash
 # Copyright 2024-2026 Wingify Software Pvt. Ltd.
 #
-# Tag the current version, build both brand wheels/sdists, and upload to PyPI.
-# Skips if the tag already exists (safe for docs-only merges).
+# Build both brand wheels/sdists and publish them to PyPI.
+# Create the release tag on master before running CI release.
+# The GitHub Release is created by the CI workflow after this script succeeds.
+#
+#   vwo-fme-python-sdk      <- SDK_BRAND=vwo
+#   wingify-fme-python-sdk  <- SDK_BRAND=wingify
 #
 # Usage (CI — called by GitHub Actions):
 #   ./scripts/release.sh
 #
-# Usage (local dry-run, no upload, no tag push):
+# Usage (local dry-run, no PyPI upload):
 #   DRY_RUN=1 ./scripts/release.sh
 
 set -euo pipefail
@@ -15,19 +19,72 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
+DRY_RUN="${DRY_RUN:-0}"
+CONSTANTS_FILE="wingify/constants/Constants.py"
+
+VWO_NAME="vwo-fme-python-sdk"
+WINGIFY_NAME="wingify-fme-python-sdk"
 VERSION=$(python3 setup.py --version)
 TAG="v${VERSION}"
-DRY_RUN="${DRY_RUN:-0}"
 
-echo "=== Version: ${VERSION} / Tag: ${TAG} ==="
+echo "=== Version: ${VERSION} (expected tag: ${TAG}) ==="
+echo "=== ${VWO_NAME}=${VERSION} / ${WINGIFY_NAME}=${VERSION} ==="
 
-# Skip if this version was already tagged on origin (e.g. docs-only merge after a release)
-if git ls-remote --tags origin "${TAG}" | grep -q "refs/tags/${TAG}$"; then
-  echo "Tag ${TAG} already exists on origin. Skipping release."
-  exit 0
+if [[ "${VERSION}" == *-* ]]; then
+  echo "ERROR: Refusing to release non-stable version ${VERSION}"
+  exit 1
 fi
 
-# ---- Build first, tag and upload only after both brands succeed ----
+CODE_VERSION=$(python3 - <<'PY'
+import ast
+from pathlib import Path
+
+source = Path("wingify/constants/Constants.py").read_text(encoding="utf-8")
+module = ast.parse(source)
+for node in module.body:
+    if isinstance(node, ast.ClassDef) and node.name == "Constants":
+        for item in node.body:
+            if isinstance(item, ast.Assign):
+                for target in item.targets:
+                    if isinstance(target, ast.Name) and target.id == "sdk_meta":
+                        meta = ast.literal_eval(item.value)
+                        print(meta.get("version", ""))
+                        raise SystemExit(0)
+print("")
+PY
+)
+if [ "${CODE_VERSION}" != "${VERSION}" ]; then
+  echo "ERROR: Version mismatch: setup.py=${VERSION} ${CONSTANTS_FILE}=${CODE_VERSION}"
+  exit 1
+fi
+
+if ! grep -q "^## \[${VERSION}\]" CHANGELOG.md; then
+  echo "ERROR: CHANGELOG.md has no '## [${VERSION}]' entry"
+  exit 1
+fi
+
+is_on_pypi() {
+  python3 - "$1" "${VERSION}" <<'PY'
+import json
+import sys
+import urllib.error
+import urllib.request
+
+name, version = sys.argv[1], sys.argv[2]
+url = f"https://pypi.org/pypi/{name}/{version}/json"
+try:
+    with urllib.request.urlopen(url, timeout=30) as response:
+        data = json.load(response)
+except urllib.error.HTTPError:
+    sys.exit(1)
+except Exception:
+    sys.exit(1)
+
+sys.exit(0 if data.get("info", {}).get("version") == version else 1)
+PY
+}
+
+# ---- Build first, publish only after both brands succeed ----
 
 ./scripts/build_wheels.sh
 
@@ -43,34 +100,30 @@ if [ ! -f "${vwo_sdist}" ] || [ ! -f "${wingify_sdist}" ] || [ ! -f "${vwo_wheel
   exit 1
 fi
 
-if [ "${DRY_RUN}" = "1" ]; then
-  echo "=== DRY_RUN: skipping tag push and twine upload ==="
-  echo "Would upload:"
-  echo "  ${vwo_sdist}"
-  echo "  ${vwo_wheel}"
-  echo "  ${wingify_sdist}"
-  echo "  ${wingify_wheel}"
-else
-  # Upload to PyPI first — if this fails, no tag is pushed so re-run is safe
-  echo "=== Uploading to PyPI ==="
-  twine upload "${vwo_sdist}" "${vwo_wheel}" "${wingify_sdist}" "${wingify_wheel}"
+publish_brand() {
+  local name="$1"
+  local sdist="$2"
+  local wheel="$3"
 
-  # Tag only after successful upload
-  if [ -n "${CI:-}" ]; then
-    git config user.name "github-actions[bot]"
-    git config user.email "github-actions[bot]@users.noreply.github.com"
+  # PyPI rejects duplicate filenames; skip a brand that is already published so a retry is safe.
+  if is_on_pypi "${name}"; then
+    echo "=== ${name}@${VERSION} already on PyPI — skipping ==="
+    return
   fi
 
-  # Delete stale local tag if it exists (e.g. from a previous failed attempt)
-  if git tag -l "${TAG}" | grep -q "${TAG}"; then
-    echo "Removing stale local tag ${TAG}"
-    git tag -d "${TAG}"
+  if [ "${DRY_RUN}" = "1" ]; then
+    echo "=== DRY_RUN: would publish ${name}@${VERSION} ==="
+    echo "  ${sdist}"
+    echo "  ${wheel}"
+  else
+    echo "=== Publishing ${name}@${VERSION} ==="
+    twine upload "${sdist}" "${wheel}"
   fi
+}
 
-  git tag -a "${TAG}" -m "Release ${VERSION}"
-  git push origin "${TAG}"
-  echo "=== Pushed tag ${TAG} ==="
-fi
+# Wingify first, then VWO — same order as the Java SDK.
+publish_brand "${WINGIFY_NAME}" "${wingify_sdist}" "${wingify_wheel}"
+publish_brand "${VWO_NAME}" "${vwo_sdist}" "${vwo_wheel}"
 
 # Clean up build artifacts
 rm -rf dist/ build/ *.egg-info 2>/dev/null || true

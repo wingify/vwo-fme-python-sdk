@@ -31,6 +31,7 @@ from ..utils.campaign_util import (
     assign_range_values,
     get_bucketing_seed,
     get_bucketing_id_for_user,
+    get_rule_type_label,
 )
 from ..utils.data_type_util import is_object
 from ..utils.function_util import clone_object
@@ -252,6 +253,7 @@ def evaluate_traffic_and_get_variation(
     if not variation:
         LogManager.get_instance().info(
             info_messages.get("USER_CAMPAIGN_BUCKET_INFO").format(
+                ruleType=get_rule_type_label(campaign),
                 campaignKey=(
                     campaign.get_rule_key()
                     if campaign.get_type() == CampaignTypeEnum.AB.value
@@ -265,6 +267,7 @@ def evaluate_traffic_and_get_variation(
 
     LogManager.get_instance().info(
         info_messages.get("USER_CAMPAIGN_BUCKET_INFO").format(
+            ruleType=get_rule_type_label(campaign),
             campaignKey=(
                 campaign.get_rule_key()
                 if campaign.get_type() == CampaignTypeEnum.AB.value
@@ -426,12 +429,7 @@ def _force_rule_type_label(campaign: CampaignModel) -> str:
     :param campaign: CampaignModel object.
     :return: Rule type label string.
     """
-    type_map = {
-        CampaignTypeEnum.ROLLOUT.value: "rollout",
-        CampaignTypeEnum.PERSONALIZE.value: "personalize",
-        CampaignTypeEnum.AB.value: "experiment",
-    }
-    return type_map.get(campaign.get_type(), "experiment")
+    return get_rule_type_label(campaign)
 
 
 def _force_campaign_key(campaign: CampaignModel) -> str:

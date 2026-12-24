@@ -9,19 +9,19 @@
 
   "CLIENT_INITIALIZED": "{brand} Client initialized",
 
-  "STORED_VARIATION_FOUND": "Variation {variationKey} found in storage for the user {userId} for the {experimentType} experiment:{experimentKey}",
+  "STORED_VARIATION_FOUND": "Variation {variationKey} found in storage for the user {userId} for the {experimentType}:{experimentKey}",
 
-  "USER_PART_OF_CAMPAIGN": "User ID:{userId} is {notPart} part of experiment:{campaignKey}",
-  "SEGMENTATION_SKIP": "For userId:{userId} of experiment:{campaignKey}, segments was missing. Hence, skipping segmentation",
-  "SEGMENTATION_STATUS": "Segmentation {status} for userId:{userId} of experiment:{campaignKey}",
+  "USER_PART_OF_CAMPAIGN": "User ID:{userId} is {notPart} part of {ruleType}:{campaignKey}",
+  "SEGMENTATION_SKIP": "For userId:{userId} of {ruleType}:{campaignKey}, segments was missing. Hence, skipping segmentation",
+  "SEGMENTATION_STATUS": "Segmentation {status} for userId:{userId} of {ruleType}:{campaignKey}",
 
-  "USER_CAMPAIGN_BUCKET_INFO": "User ID:{userId} for experiment:{campaignKey} {status}",
+  "USER_CAMPAIGN_BUCKET_INFO": "User ID:{userId} for {ruleType}:{campaignKey} {status}",
 
   "WHITELISTING_SKIP": "Whitelisting is not used for {ruleType}:{campaignKey}, hence skipping evaluating whitelisting {variation} for User ID:{userId}",
   "WHITELISTING_STATUS": "User ID:{userId} for {ruleType}:{campaignKey} {status} whitelisting {variationString}",
   "WHITELISTING_FORCED_OFF": "User ID:{userId} for {ruleType}:{campaignKey} is forced off and excluded from the rule",
 
-  "VARIATION_RANGE_ALLOCATION": "Variation:{variationKey} of experiment:{campaignKey} having weight:{variationWeight} got bucketing range: ({startRange} - {endRange})",
+  "VARIATION_RANGE_ALLOCATION": "Variation:{variationKey} of {ruleType}:{campaignKey} having weight:{variationWeight} got bucketing range: ({startRange} - {endRange})",
 
   "IMPACT_ANALYSIS": "Tracking feature:{featureKey} being {status} for Impact Analysis Campaign for the user {userId}",
 

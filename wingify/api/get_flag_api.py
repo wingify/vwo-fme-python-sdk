@@ -29,6 +29,7 @@ from ..utils.function_util import (
     get_specific_rules_based_on_type,
     get_all_experiment_rules,
 )
+from ..utils.data_type_util import is_object
 from ..models.campaign.campaign_model import CampaignModel
 from ..models.campaign.variation_model import VariationModel
 from ..packages.segmentation_evaluator.core.segmentation_manager import (
@@ -104,6 +105,7 @@ class GetFlagApi:
             "featureId": feature.get_id() if feature else None,
             "featureKey": feature.get_key() if feature else None,
             "userId": context.get_id() if context else None,
+            "uuidID": context.get_vwo_uuid() if context else None,
             "api": ApiEnum.GET_FLAG.value,
             "holdoutIDs": [],
             "isPartOfHoldout": False,
@@ -327,6 +329,7 @@ class GetFlagApi:
 
                 decision["isEnabled"] = False
 
+                _sanitize_decision_for_integrations(decision, context)
                 hook_manager.set(decision)
                 hook_manager.execute(hook_manager.get())
 
@@ -607,6 +610,7 @@ class GetFlagApi:
                 storage_service,
             )
 
+        _sanitize_decision_for_integrations(decision, context)
         hook_manager.set(decision)
         hook_manager.execute(hook_manager.get())
 
@@ -732,3 +736,19 @@ class GetFlagApi:
             )
             message += f" and experiment:{experiment_suffix} with variation:{experiment_variation_id}"
         debug_event_props["msg"] = message
+
+
+def _sanitize_decision_for_integrations(
+    decision: Dict[str, Any], context: ContextModel
+) -> None:
+    """
+    Shape the integrations callback payload only.
+
+    Root already has userId (plain) and uuidID (hashed).
+    variation_targeting_variables always exposes plain _vwoUserId.
+    Force-list matching on context is left unchanged.
+    """
+    targeting = decision.get("variation_targeting_variables")
+    rest = dict(targeting) if is_object(targeting) else {}
+    rest["_vwoUserId"] = context.get_id()
+    decision["variation_targeting_variables"] = rest

@@ -24,6 +24,7 @@ from ..models.user.context_model import ContextModel, attach_custom_attributes_f
 from ..packages.segmentation_evaluator.core.segmentation_manager import (
     SegmentationManager,
 )
+from ..utils.campaign_util import get_rule_type_label
 from ..utils.data_type_util import is_object
 from ..models.vwo_options_model import VWOOptionsModel
 from typing import List
@@ -77,6 +78,7 @@ class CampaignDecisionService:
             info_messages.get("USER_PART_OF_CAMPAIGN").format(
                 userId=f"{user_id} (Seed: {bucketing_id})" if (bucketing_id != user_id) else user_id,
                 notPart="" if is_user_part else "not",
+                ruleType=get_rule_type_label(campaign),
                 campaignKey=(
                     campaign.get_rule_key()
                     if campaign.get_type() == CampaignTypeEnum.AB.value
@@ -160,6 +162,7 @@ class CampaignDecisionService:
         LogManager.get_instance().debug(
             debug_messages.get("USER_BUCKET_TO_VARIATION").format(
                 userId=f"{user_id} (Seed: {bucketing_id})" if (bucketing_id != user_id) else user_id,
+                ruleType=get_rule_type_label(campaign),
                 campaignKey=(
                     campaign.get_rule_key()
                     if campaign.get_type() == CampaignTypeEnum.AB.value
@@ -198,6 +201,7 @@ class CampaignDecisionService:
             LogManager.get_instance().info(
                 info_messages.get("SEGMENTATION_SKIP").format(
                     userId=context.get_id(),
+                    ruleType=get_rule_type_label(campaign),
                     campaignKey=(
                         campaign.get_rule_key()
                         if campaign.get_type() == CampaignTypeEnum.AB.value
@@ -218,6 +222,7 @@ class CampaignDecisionService:
                 LogManager.get_instance().info(
                     info_messages.get("SEGMENTATION_STATUS").format(
                         userId=context.get_id(),
+                        ruleType=get_rule_type_label(campaign),
                         campaignKey=(
                             campaign.get_rule_key()
                             if campaign.get_type() == CampaignTypeEnum.AB.value
@@ -231,6 +236,7 @@ class CampaignDecisionService:
             LogManager.get_instance().info(
                 info_messages.get("SEGMENTATION_STATUS").format(
                     userId=context.get_id(),
+                    ruleType=get_rule_type_label(campaign),
                     campaignKey=(
                         campaign.get_rule_key()
                         if campaign.get_type() == CampaignTypeEnum.AB.value
